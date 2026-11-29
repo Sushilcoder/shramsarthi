@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: shram-sathi-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: shram_sathi
+      POSTGRES_USER: shram
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-shram_local_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shram -d shram_sathi"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    container_name: shram-sathi-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://shram:${POSTGRES_PASSWORD:-shram_local_password}@db:5432/shram_sathi
+      CORS_ORIGINS: http://localhost:3000
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    container_name: shram-sathi-web
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
